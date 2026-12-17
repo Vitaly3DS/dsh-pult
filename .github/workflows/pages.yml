@@ -35,7 +35,7 @@ jobs:
           test -f _site/assets/mockup.css
           test -f _site/assets/i18n.js
           test -f _site/UI-TZ.md
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: _site
   deploy:
