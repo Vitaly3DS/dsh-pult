@@ -1,0 +1,67 @@
+name: Bug report
+description: Something in ПУЛЬТ (app, plugin, server or design) is broken
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. **Do not include tokens, passwords, private keys, real conversation contents, personal file paths or screenshots with personal data.** Remove secrets from logs before pasting.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Short description of the problem and what you expected instead.
+      placeholder: "Example: the approval sheet never appeared although the agent was waiting..."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Self-hosted server version ...
+        2. Start DSH with the plugin ...
+        3. Install APK ...
+        4. Tap ...
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: ПУЛЬТ release tag or commit, DSH version, plugin version (if known), server image tag.
+      placeholder: "ПУЛЬТ v0.6.11-pult.1, DSH 0.3.0-rc.1, plugin 0.6.11-pult, Android 15"
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Android app
+        - Host plugin (in DSH)
+        - Self-hosted server
+        - Design mockup / docs
+        - Build / CI / release
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device / OS
+      placeholder: "Realme Neo 7 Turbo, Android 15; or Windows 11 PC"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Redacted logs or diagnostics
+      description: Optional. Remove tokens, private paths, conversation content and personal data first.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I removed secrets and personal data from this report and its attachments.
+          required: true
+        - label: This is not a security vulnerability (those go through SECURITY.md privately).
+          required: true
