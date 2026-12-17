@@ -1,0 +1,292 @@
+name: Release
+
+# Tagged developer preview builds.
+#   git tag -a v0.6.11-pult.1 -m "ПУЛЬТ developer preview 1"
+#   git push origin v0.6.11-pult.1
+#
+# The workflow creates a DRAFT GitHub pre-release with:
+#   - plugin tarball (npm publishing is intentionally not enabled yet)
+#   - Android APK (development signing until production keystore wiring is verified)
+#   - server container images on GHCR
+# Review the draft in GitHub and publish it manually after testing.
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CI: true
+
+jobs:
+  prepare:
+    name: Prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Public hygiene guard
+        run: node scripts/check-public-hygiene.mjs --tracked
+      - name: Check static mockup files
+        run: |
+          node --check design/assets/mockup.js
+          node --check design/assets/i18n.js
+
+  plugin-tarball:
+    name: Build and pack host plugin
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build and verify plugin
+        run: |
+          pnpm --filter './packages/**' -r build
+          pnpm --filter ./packages/plugin check
+          pnpm --filter ./packages/plugin test
+          node scripts/verify-dsh-plugin.mjs
+      - name: Pack plugin
+        run: |
+          mkdir -p release-assets
+          pnpm --dir packages/plugin pack --pack-destination "$GITHUB_WORKSPACE/release-assets"
+      - name: Verify packed plugin tarball
+        run: |
+          TGZ="$(ls release-assets/*.tgz | head -1)"
+          echo "Checking $TGZ"
+          tar -xOf "$TGZ" package/package.json > release-assets/packed-manifest.json
+          node --input-type=module -e "
+            import { readFileSync } from 'node:fs';
+            const m = JSON.parse(readFileSync('release-assets/packed-manifest.json', 'utf8'));
+            if (m.name !== 'dsh-pult-host') throw new Error('Unexpected package name: ' + m.name);
+            if (!m.bin?.['dsh-pult-host']) throw new Error('CLI bin dsh-pult-host is missing');
+            console.log('Packed manifest OK:', m.name + '@' + m.version);
+          "
+          for f in package/dist/index.js package/dist/client.js package/bin/dsh-pult-host.js package/dsh-plugin.json package/cordis.patch.yml package/locale/en.json package/README.md package/LICENSE; do
+            tar -tzf "$TGZ" | grep -qx "$f" || { echo "::error::Missing $f in plugin tarball"; exit 1; }
+          done
+          rm -f release-assets/packed-manifest.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-plugin
+          path: release-assets/*.tgz
+          if-no-files-found: error
+
+  android-apk:
+    name: Build Android APK (developer preview)
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      PULT_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      PULT_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      PULT_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build workspace packages
+        run: pnpm --filter './packages/**' -r build
+
+      # Inherited from upstream release.yml: the Android client embeds a pinned
+      # open-source renderer bundle. The commit is pinned and verified.
+      - name: Check out Intelligent UI renderer source
+        uses: actions/checkout@v7
+        with:
+          repository: dreamfarer-space/deepseek-harness-intelligent-ui
+          ref: f3735efffd823f8c34817f4e8554743ac3276225
+          path: .deps/deepseek-harness-intelligent-ui
+      - name: Verify pinned Intelligent UI renderer
+        run: |
+          test "$(git -C .deps/deepseek-harness-intelligent-ui rev-parse HEAD)" = "f3735efffd823f8c34817f4e8554743ac3276225" || { echo '::error::Unexpected renderer source commit'; exit 1; }
+          test "$(git -C .deps/deepseek-harness-intelligent-ui hash-object renderer/renderer.js)" = "ebac4a4c2199383458d4e1fa2121be0e6043c5c0" || { echo '::error::Unexpected renderer file content'; exit 1; }
+      - name: Bundle local Android renderers
+        env:
+          DSH_INTELLIGENT_UI_RENDERER_BUNDLE: ${{ github.workspace }}/.deps/deepseek-harness-intelligent-ui/renderer/renderer.js
+          DSH_REQUIRE_INTELLIGENT_UI: 'true'
+        run: pnpm --dir apps/android run build:renderers
+      - name: Verify bundled Android renderers
+        env:
+          DSH_REQUIRE_INTELLIGENT_UI: 'true'
+        run: node packages/app-core/scripts/verify-intelligent-ui-renderer.mjs
+
+      - name: Generate Android project
+        run: pnpm --dir apps/android exec expo prebuild --platform android --no-install
+      - name: Prepare release signing material
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/pult-release.keystore"
+            chmod 600 "$RUNNER_TEMP/pult-release.keystore"
+            echo "PULT_ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/pult-release.keystore" >> "$GITHUB_ENV"
+            echo "APK will be signed with the production keystore from repository secrets."
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 is not configured; using debug signing for this developer preview."
+          fi
+      - name: Build release APK
+        env:
+          NODE_ENV: production
+        run: |
+          chmod +x apps/android/android/gradlew
+          apps/android/android/gradlew \
+            -p apps/android/android \
+            :app:assembleRelease \
+            --no-daemon \
+            --build-cache \
+            -PreactNativeArchitectures=armeabi-v7a,arm64-v8a
+      - name: Stage APK
+        run: |
+          mkdir -p artifacts/android
+          suffix="dev"
+          if [ -n "${PULT_ANDROID_KEYSTORE_FILE:-}" ]; then suffix="release"; fi
+          cp apps/android/android/app/build/outputs/apk/release/app-release.apk \
+            "artifacts/android/pult-android-${GITHUB_REF_NAME}-${suffix}.apk"
+          sha256sum "artifacts/android/pult-android-${GITHUB_REF_NAME}-${suffix}.apk" \
+            > "artifacts/android/pult-android-${GITHUB_REF_NAME}-${suffix}.apk.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-android
+          path: |
+            artifacts/android/*.apk
+            artifacts/android/*.sha256
+          if-no-files-found: error
+
+  server-image:
+    name: Build and push server image
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@v3
+      - name: Extract container metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/dsh-pult/server
+          tags: |
+            type=ref,event=tag
+            type=raw,value=latest
+            type=sha,prefix=sha-
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build server image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/server/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  release-draft:
+    name: Create draft pre-release
+    needs: [plugin-tarball, android-apk, server-image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-plugin
+          path: release-assets
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-android
+          path: release-assets
+      - name: Write checksums
+        run: |
+          cd release-assets
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Create draft GitHub pre-release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: "ПУЛЬТ ${{ github.ref_name }} — developer preview"
+          draft: true
+          prerelease: true
+          generate_release_notes: true
+          body: |
+            Developer preview build of ПУЛЬТ (fork of ds-harness-remote v0.6.11).
+
+            - `pult-android-*-dev.apk` is signed with a CI development key and is intended for testing only. With the signing secrets configured, the artifact is `pult-android-*-release.apk` signed with the production key.
+            - Host plugin is attached as a `.tgz` tarball. npm publishing runs only when repository variable `PUBLISH_NPM=true` and npm Trusted Publishing are configured.
+            - Server image: `ghcr.io/${{ github.repository_owner }}/dsh-pult/server:${{ github.ref_name }}` (also `latest`).
+
+            Before publishing this draft, verify the self-hosted smoke test and read docs/RELEASING.md.
+          files: release-assets/**
+          fail_on_unmatched_files: true
+
+  npm-publish:
+    name: Publish plugin to npm (trusted publishing)
+    # Disabled by default. The owner enables it after configuring npm Trusted
+    # Publishing for dsh-pult-host (GitHub Actions, repository Vitaly3DS/dsh-pult,
+    # workflow release.yml, environment npm) and creating the `npm` environment.
+    # No long-lived npm token is used: the job exchanges the GitHub OIDC token.
+    if: vars.PUBLISH_NPM == 'true'
+    needs: [prepare, plugin-tarball]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-plugin
+          path: release-assets
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: "https://registry.npmjs.org"
+      - name: Publish dsh-pult-host with provenance
+        run: |
+          TGZ="$(realpath "$(ls release-assets/*.tgz | head -1)")"
+          echo "Publishing $TGZ via npm trusted publishing"
+          npm publish "$TGZ" --access public --provenance --tag latest
