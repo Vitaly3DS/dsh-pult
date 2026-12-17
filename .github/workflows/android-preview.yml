@@ -1,0 +1,100 @@
+name: Android preview build
+
+# Manual or PR-triggered development APK, useful before cutting a release tag.
+# Production-tagged builds live in release.yml. The APK here uses the CI
+# development signing key and is not a production-signed artifact.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "apps/android/**"
+      - "packages/app-core/**"
+      - "packages/client-core/**"
+      - "packages/crypto/**"
+      - "packages/p2p/**"
+      - "packages/protocol/**"
+      - "packages/webrtc/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/android-preview.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: true
+
+jobs:
+  android-preview:
+    name: Build Android preview APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build workspace packages
+        run: pnpm --filter './packages/**' -r build
+      - name: Check out pinned Intelligent UI renderer
+        uses: actions/checkout@v7
+        with:
+          repository: dreamfarer-space/deepseek-harness-intelligent-ui
+          ref: f3735efffd823f8c34817f4e8554743ac3276225
+          path: .deps/deepseek-harness-intelligent-ui
+      - name: Verify pinned renderer
+        run: |
+          test "$(git -C .deps/deepseek-harness-intelligent-ui rev-parse HEAD)" = "f3735efffd823f8c34817f4e8554743ac3276225" || { echo '::error::Unexpected renderer source commit'; exit 1; }
+          test "$(git -C .deps/deepseek-harness-intelligent-ui hash-object renderer/renderer.js)" = "ebac4a4c2199383458d4e1fa2121be0e6043c5c0" || { echo '::error::Unexpected renderer file content'; exit 1; }
+      - name: Bundle local Android renderers
+        env:
+          DSH_INTELLIGENT_UI_RENDERER_BUNDLE: ${{ github.workspace }}/.deps/deepseek-harness-intelligent-ui/renderer/renderer.js
+          DSH_REQUIRE_INTELLIGENT_UI: 'true'
+        run: pnpm --dir apps/android run build:renderers
+      - name: Verify bundled renderers
+        env:
+          DSH_REQUIRE_INTELLIGENT_UI: 'true'
+        run: node packages/app-core/scripts/verify-intelligent-ui-renderer.mjs
+      - name: Generate Android project
+        run: pnpm --dir apps/android exec expo prebuild --platform android --no-install
+      - name: Build release APK
+        env:
+          NODE_ENV: production
+        run: |
+          chmod +x apps/android/android/gradlew
+          apps/android/android/gradlew \
+            -p apps/android/android \
+            :app:assembleRelease \
+            --no-daemon \
+            --build-cache \
+            -PreactNativeArchitectures=armeabi-v7a,arm64-v8a
+      - name: Stage preview APK
+        run: |
+          mkdir -p artifacts/android
+          cp apps/android/android/app/build/outputs/apk/release/app-release.apk \
+            "artifacts/android/pult-android-preview-${GITHUB_SHA::7}.apk"
+          sha256sum "artifacts/android/pult-android-preview-${GITHUB_SHA::7}.apk" \
+            > "artifacts/android/pult-android-preview-${GITHUB_SHA::7}.apk.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pult-android-preview
+          path: |
+            artifacts/android/*.apk
+            artifacts/android/*.sha256
+          if-no-files-found: error
