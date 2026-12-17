@@ -1,4 +1,4 @@
-FROM node:22-bookworm-slim AS build
+FROM node:26-bookworm-slim AS build
 WORKDIR /workspace
 RUN corepack enable && corepack prepare pnpm@9.15.4 --activate
 
@@ -27,7 +27,7 @@ RUN rm -rf /out/node_modules/@ds-harness-remote/protocol \
     && cp -R packages/protocol/dist /out/node_modules/@ds-harness-remote/protocol/dist \
     && chmod -R a+rX /out
 
-FROM node:22-bookworm-slim AS runtime
+FROM node:26-bookworm-slim AS runtime
 ENV NODE_ENV=production \
     DSH_SERVER_HOST=0.0.0.0 \
     DSH_SERVER_PORT=8080 \
