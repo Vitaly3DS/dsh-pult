@@ -48,7 +48,7 @@
     "@types/node": "^22.10.7",
     "@types/react": "~19.2.2",
     "typescript": "~6.0.3",
-    "vitest": "^2.1.8"
+    "vitest": "^5.1.2"
   },
   "scripts": {
     "prepare:workspace": "pnpm --filter '@ds-harness-remote/android^...' -r build && pnpm run build:renderers && pnpm run verify:workspace && pnpm run clean:js-bundle",
