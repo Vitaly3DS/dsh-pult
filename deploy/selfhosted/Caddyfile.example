@@ -1,0 +1,19 @@
+# Caddy HTTPS reverse proxy for the self-hosted ПУЛЬТ server.
+# Replace remote.example.com and admin@example.com with your domain and contact.
+# Caddy obtains and renews TLS certificates automatically and proxies WebSockets.
+# Keep the server itself bound to 127.0.0.1:8080 (the default in compose.yaml) and open only
+# 80/443 on the public interface. See docs/HOSTING.md for DSH_SERVER_TRUSTED_PROXY_IPS.
+
+{
+	email admin@example.com
+}
+
+remote.example.com {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8080 {
+		# Preserve the real client address. The backend must be configured to trust the
+		# proxy's peer IP (DSH_SERVER_TRUSTED_PROXY_IPS) for rate limits to use it.
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+	}
+}
