@@ -1,0 +1,12 @@
+{
+  "platforms": [
+    "android"
+  ],
+  "android": {
+    "modules": [
+      "ru.dshpult.app.transport.RemoteChaChaPolyModule",
+      "ru.dshpult.app.transport.RemoteWebRtcBinaryModule",
+      "ru.dshpult.app.transport.RemoteWebSocketBinaryModule"
+    ]
+  }
+}
