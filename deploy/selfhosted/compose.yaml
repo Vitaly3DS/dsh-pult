@@ -1,0 +1,38 @@
+# ПУЛЬТ self-hosted server (single-account minimal server inherited from
+# ds-harness-remote). Start from the repository root:
+#   cp deploy/selfhosted/.env.example deploy/selfhosted/.env
+#   # edit deploy/selfhosted/.env
+#   docker compose -f deploy/selfhosted/compose.yaml --env-file deploy/selfhosted/.env up -d --build
+#
+# For a public URL put an HTTPS reverse proxy in front of 127.0.0.1:8080 and set
+# DSH_SERVER_PUBLIC_URL to the https origin. See docs/HOSTING.md.
+
+services:
+  server:
+    image: ghcr.io/vitaly3ds/dsh-pult/server:latest
+    build:
+      context: ../..
+      dockerfile: apps/server/Dockerfile
+    ports:
+      - "${DSH_SERVER_BIND:-127.0.0.1}:${DSH_SERVER_PORT:-8080}:8080"
+    environment:
+      DSH_SERVER_ACCOUNT: ${DSH_SERVER_ACCOUNT:?Set DSH_SERVER_ACCOUNT in deploy/selfhosted/.env}
+      DSH_SERVER_PASSWORD: ${DSH_SERVER_PASSWORD:?Set DSH_SERVER_PASSWORD in deploy/selfhosted/.env}
+      DSH_SERVER_PUBLIC_URL: ${DSH_SERVER_PUBLIC_URL:-http://localhost:8080}
+      DSH_SERVER_TRUSTED_PROXY_IPS: ${DSH_SERVER_TRUSTED_PROXY_IPS:-}
+      DSH_SERVER_LOG_LEVEL: ${DSH_SERVER_LOG_LEVEL:-info}
+      DSH_SERVER_P2P_ENABLED: "${DSH_SERVER_P2P_ENABLED:-0}"
+      DSH_SERVER_STUN_URLS: ${DSH_SERVER_STUN_URLS:-}
+      DSH_SERVER_TURN_URLS: ${DSH_SERVER_TURN_URLS:-}
+      DSH_SERVER_TURN_SECRET: ${DSH_SERVER_TURN_SECRET:-}
+      DSH_SERVER_TURN_USERNAME: ${DSH_SERVER_TURN_USERNAME:-}
+      DSH_SERVER_TURN_PASSWORD: ${DSH_SERVER_TURN_PASSWORD:-}
+      DSH_SERVER_ATTENTION_WEBHOOK_URL: ${DSH_SERVER_ATTENTION_WEBHOOK_URL:-}
+    volumes:
+      - server-data:/data
+    restart: unless-stopped
+    init: true
+
+volumes:
+  server-data:
+    name: pult-server-data
