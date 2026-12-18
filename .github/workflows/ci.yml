@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: true
+
+jobs:
+  hygiene:
+    name: hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Public hygiene guard
+        run: node scripts/check-public-hygiene.mjs --tracked
+      - name: Static checks for the interactive mockup
+        run: |
+          node --check design/assets/mockup.js
+          node --check design/assets/i18n.js
+
+  plugin:
+    name: plugin
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build workspace packages
+        run: pnpm --filter './packages/**' -r build
+      - name: Plugin checks
+        run: |
+          pnpm --filter ./packages/plugin check
+          pnpm --filter ./packages/plugin test
+          node scripts/verify-dsh-plugin.mjs
+
+  server:
+    name: server
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build workspace packages and server
+        run: |
+          pnpm --filter './packages/**' -r build
+          pnpm --filter @ds-harness-remote/server build
+      - name: Server checks and tests
+        run: |
+          pnpm --filter @ds-harness-remote/server check
+          pnpm --filter @ds-harness-remote/server test

@@ -1,0 +1,40 @@
+name: Feature request
+description: Suggest an improvement for ПУЛЬТ
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What are you trying to do, and what gets in the way today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: How would you like it to work? Mention alternatives you considered.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Android app UX / design
+        - Host plugin
+        - Self-hosted server / hosting
+        - Localization (RU / EN / other)
+        - Build, release and distribution
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: The brand «ПУЛЬТ» / launcher name «Пульт» stays unchanged; I am not asking to translate or rename it.
+          required: true
+        - label: I did not include secrets or personal data.
+          required: true
