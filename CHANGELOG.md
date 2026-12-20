@@ -3,6 +3,16 @@
 All notable changes to ПУЛЬТ are documented here. This project follows a beta fork of
 `ds-harness-remote` `v0.6.11`; see `NOTICE.md`.
 
+## [0.6.28-pult.1] — 2026-12-20
+
+### Added
+
+- **Isolated HTML/SVG mockup preview on the phone.** Workspace files with `.html`, `.htm` and `.svg` extensions now open in a dedicated, disposable `react-native-webview` instead of read-only source text. The preview has a **«Макет / Код»** switch (preview or source), a security note and an opt-in **«Разрешить скрипты»** toggle for HTML (off by default; SVG is always script-free). Inline CSS, inline SVG, data-URI images, responsive layouts and CSS animations render; external CDN styles/scripts/fonts/images, `fetch`/XHR/WebSocket, forms, storage and file/content URLs are blocked.
+- **Defense in depth:** the generated wrapper puts a strict CSP meta before any untrusted markup (`default-src 'none'`, `script-src 'none'` or `'unsafe-inline'` only in opt-in HTML mode, `style-src 'unsafe-inline'`, `img-src data: blob:`, `font-src data:`, `media-src data: blob:`, `connect-src 'none'`, `frame-src about: data: blob:`, `object-src 'none'`, `base-uri 'none'`, `form-action 'none'`, CSP `sandbox` opaque origin without `allow-same-origin` or `unsafe-eval`). WebView is incognito with cache, DOM storage, database, cookies, file/content access and mixed content disabled, window creation disabled, no RN message handler or injected JS bridge registered, and `onShouldStartLoadWithRequest` only allows the local `about:blank`/`about:srcdoc` document (links, meta refresh and JS navigation never open external pages inside the preview). External pages remain available only through the existing explicit «Открыть в другом приложении» action.
+- **Reconnect resilience:** non-JSON proxy 5xx responses (`502/503/504`) in `app-core` are now treated as retryable `CONNECTION_FAILED` instead of non-retryable `INVALID_MESSAGE`, so the installed app keeps automatic reconnect attempts during transient HTTPS gateway outages (unit test added; deployed nginx also returns retryable JSON 503).
+- **Locales:** new preview strings added to all 9 app locales; workspace classification tests now expect `.html/.htm → html` and `.svg → svg`.
+- Versions bumped to `0.6.28` (Android versionCode 95).
+
 ## [0.6.27-pult.1] — 2026-12-18
 
 ### Fixed

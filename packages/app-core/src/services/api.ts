@@ -422,6 +422,13 @@ export class RemoteServerApi {
         if (response.status === 429) {
           throw new RemoteApiError('RATE_LIMITED', 'Too many requests. Please try again later.', 429, true)
         }
+        // Reverse proxies answer 502/503/504 with an HTML error page while the
+        // home Host is asleep or the tunnel is down. That outage is transient:
+        // keep the error retryable so ForegroundConnectionRecovery stays armed
+        // instead of stopping on a non-retryable INVALID_MESSAGE.
+        if (response.status >= 500) {
+          throw new RemoteApiError('CONNECTION_FAILED', 'The server is temporarily unavailable.', response.status, true)
+        }
         throw new RemoteApiError('INVALID_MESSAGE', 'The server returned invalid JSON.', response.status)
       }
     }

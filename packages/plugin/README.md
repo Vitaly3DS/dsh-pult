@@ -12,14 +12,14 @@ It is not an official DeepSeek product and is not affiliated with upstream.
 ## Status
 
 **Developer preview.** The package is `dsh-pult-host` (DSH bundle id `ru.dshpult.host`, CLI
-`dsh-pult-host`). Version `0.6.27` is published on npm with SLSA provenance via GitHub Actions
+`dsh-pult-host`). Version `0.6.28` is published on npm with SLSA provenance via GitHub Actions
 Trusted Publishing — install it directly into a DSH profile:
 
 ```sh
 dsh plugin --profile web add -w dsh-pult-host
 ```
 
-The same version is attached to the GitHub Release as `dsh-pult-host-0.6.27.tgz`. Versions `0.6.12`, `0.6.13` and
+The same version is attached to the GitHub Release as `dsh-pult-host-0.6.28.tgz`. Versions `0.6.12`, `0.6.13` and
 `0.6.14` were published by GitHub Actions Trusted Publishing; `0.6.11` was the first manual npm publication.
 
 ## Server model

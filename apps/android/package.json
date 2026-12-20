@@ -1,6 +1,6 @@
 {
   "name": "@ds-harness-remote/android",
-  "version": "0.6.27",
+  "version": "0.6.28",
   "type": "module",
   "main": "index.ts",
   "dependencies": {

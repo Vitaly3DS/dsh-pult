@@ -97,6 +97,21 @@ describe('Remote Server API compatibility', () => {
     } })))
   })
 
+  it('keeps non-JSON proxy 5xx responses retryable and other malformed replies invalid', async () => {
+    for (const status of [500, 502, 503, 504]) {
+      const api = new RemoteServerApi('https://remote.example.com', 'token', async () =>
+        new Response('<html><body>Bad Gateway</body></html>', { status, headers: { 'Content-Type': 'text/html' } }))
+      await expect(api.renameAccountDevice('host', 'OK')).rejects.toMatchObject({
+        code: 'CONNECTION_FAILED', status, retryable: true,
+      })
+    }
+    const api = new RemoteServerApi('https://remote.example.com', 'token', async () =>
+      new Response('<html><body>Forbidden</body></html>', { status: 403, headers: { 'Content-Type': 'text/html' } }))
+    await expect(api.renameAccountDevice('host', 'OK')).rejects.toMatchObject({
+      code: 'INVALID_MESSAGE', status: 403, retryable: false,
+    })
+  })
+
   it('opens plans on the device server using only the exchanged web credential', async () => {
     const fetchImplementation = vi.fn<typeof fetch>(async () => jsonResponse({
       token: 'web+/=', redirectUrl: 'https://other.example/app/remote',

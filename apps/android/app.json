@@ -3,13 +3,13 @@
     "name": "Пульт · DSH",
     "slug": "dsh-pult",
     "scheme": "dshremote",
-    "version": "0.6.27",
+    "version": "0.6.28",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "android": {
       "package": "ru.dshpult.app",
-      "versionCode": 94,
+      "versionCode": 95,
       "softwareKeyboardLayoutMode": "resize",
       "permissions": [
         "android.permission.REQUEST_INSTALL_PACKAGES",

@@ -1,6 +1,6 @@
 {
   "name": "dsh-pult-host",
-  "version": "0.6.27",
+  "version": "0.6.28",
   "description": "ПУЛЬТ (Pult) — Android app, DSH host plugin and self-hosted server for remote control of DeepSeek Harness with end-to-end encryption.",
   "keywords": [
     "deepseek",

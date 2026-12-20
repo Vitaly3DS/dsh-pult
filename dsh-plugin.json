@@ -2,7 +2,7 @@
   "$schema": "https://dsh.community/schemas/dsh-plugin-0.15.json",
   "id": "ru.dshpult.host",
   "name": "dsh-pult-host",
-  "version": "0.6.27",
+  "version": "0.6.28",
   "manifestVersion": "0.15",
   "facets": {
     "host": {

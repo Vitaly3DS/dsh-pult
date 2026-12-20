@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Image,
@@ -19,6 +19,7 @@ import { File as LocalFile, FileMode, Paths } from 'expo-file-system'
 import * as FileSystem from 'expo-file-system/legacy'
 import { ChevronLeft, Copy, Download, ExternalLink, MoreHorizontal, RefreshCw, TextSelect, X } from 'lucide-react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { WebView } from 'react-native-webview'
 import { strings as t } from '../locales/i18n'
 import { isMessageFilePath, formatSubmittedFileSize } from './chat/submitted-files'
 import { isOutsideWorkspaceError, sessionToolsError } from './session-tools-error'
@@ -30,6 +31,10 @@ import {
 } from '../services/download-cache'
 import type { WorkspaceFileStat } from '../services/session-tools'
 import { PdfPreview } from './pdf-preview'
+import {
+  buildSafePreviewDocument,
+  isAllowedSafePreviewNavigation,
+} from '../services/safe-html-preview'
 import {
   classifyWorkspaceFile,
   loadWorkspaceDownload,
@@ -141,6 +146,8 @@ export function WorkspaceFileViewer({
   const [sharing, setSharing] = useState(false)
   const [iosDestination, setIosDestination] = useState<IosFileDestination>()
   const [transferProgress, setTransferProgress] = useState<WorkspaceDownloadProgress>()
+  const [webMode, setWebMode] = useState<'preview' | 'source'>('preview')
+  const [allowWebScripts, setAllowWebScripts] = useState(false)
   const [uncontrolledMenuOpen, setUncontrolledMenuOpen] = useState(false)
   const [uncontrolledRailOpen, setUncontrolledRailOpen] = useState(false)
   const downloadController = useRef<AbortController | undefined>(undefined)
@@ -172,6 +179,16 @@ export function WorkspaceFileViewer({
   const filename = fileBasename(file)
   const kind = classifyWorkspaceFile(file)
   const markdown = /\.(?:md|markdown|mdown)$/i.test(file)
+  const isHtmlPreview = kind === 'html'
+  const isSvgPreview = kind === 'svg'
+  const isWebPreview = isHtmlPreview || isSvgPreview
+  const webDocument = useMemo(() => {
+    if (!isWebPreview || text === undefined || webMode !== 'preview') return undefined
+    return buildSafePreviewDocument(text, {
+      format: isHtmlPreview ? 'html' : 'svg',
+      allowInlineScripts: isHtmlPreview && allowWebScripts,
+    })
+  }, [isWebPreview, isHtmlPreview, text, webMode, allowWebScripts])
   const downloadLimit = useAppStore(({ connection: { stats } }) => workspaceUploadMaxBytes(stats.mode, stats.memberRelayUpload))
   const tooLargeToSave = copyStatus !== 'localCopy' && fileBytes !== undefined && fileBytes > downloadLimit
   const messageAttachment = !!botFile || isMessageFilePath(file)
@@ -228,6 +245,11 @@ export function WorkspaceFileViewer({
   }, [sessionId, file, scope, botRef, setMenuOpen, setRailOpen])
 
   useEffect(() => {
+    setWebMode('preview')
+    setAllowWebScripts(false)
+  }, [sessionId, file])
+
+  useEffect(() => {
     const controller = new AbortController()
     setLoading(true)
     setError(undefined)
@@ -239,7 +261,7 @@ export function WorkspaceFileViewer({
     officeCopy.current = undefined
     const { signal } = controller
     const preview = async (tools: WorkspaceReader) => {
-      if (kind === 'text') {
+      if (kind === 'text' || kind === 'html' || kind === 'svg') {
         const result = await loadWorkspaceTextPreview(tools, sessionId, file, signal)
         if (!signal.aborted) setText(result)
       } else if (kind !== 'unsupported') {
@@ -288,7 +310,7 @@ export function WorkspaceFileViewer({
       .catch(e => {
         if (controller.signal.aborted) return
         const imageError = kind === 'image' ? chatImageErrorKey(e) : undefined
-        const textTooLarge = kind === 'text' && typeof e === 'object' && e !== null
+        const textTooLarge = (kind === 'text' || kind === 'html' || kind === 'svg') && typeof e === 'object' && e !== null
           && 'code' in e && e.code === WORKSPACE_PREVIEW_TOO_LARGE
         setError({
           message: e instanceof DownloadUnavailable ? t.tools.noLocalCopy
@@ -652,7 +674,97 @@ export function WorkspaceFileViewer({
               </ScrollView>
             )}
 
-            {!loading && error === undefined && text !== undefined && (
+            {!loading && error === undefined && text !== undefined && isWebPreview && (
+              <View style={[styles.flex, {
+                paddingTop: headerHeight + spacing.xs,
+                paddingBottom: Math.max(spacing.xs, insets.bottom),
+              }]}>
+                <View style={styles.webToolbar}>
+                  <View style={[styles.webSegment, { backgroundColor: colors.surfaceStrong, borderColor: colors.border }]}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: webMode === 'preview' }}
+                      onPress={() => setWebMode('preview')}
+                      style={[styles.webSegmentItem, webMode === 'preview' && { backgroundColor: colors.primary }]}
+                    >
+                      <Text style={[styles.webSegmentText, { color: webMode === 'preview' ? (colors.onPrimary ?? colors.white) : colors.ink }]}>
+                        {t.tools.htmlTabPreview}
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: webMode === 'source' }}
+                      onPress={() => setWebMode('source')}
+                      style={[styles.webSegmentItem, webMode === 'source' && { backgroundColor: colors.primary }]}
+                    >
+                      <Text style={[styles.webSegmentText, { color: webMode === 'source' ? (colors.onPrimary ?? colors.white) : colors.ink }]}>
+                        {t.tools.htmlTabSource}
+                      </Text>
+                    </Pressable>
+                  </View>
+                  <IconButton label={t.tools.copyContent} icon={Copy} onPress={() => void copyContent()} />
+                </View>
+                {webMode === 'preview' ? (
+                  <>
+                    <View style={styles.webSecurityRow}>
+                      <Text style={[styles.webSecurityNote, { color: colors.muted }]}>
+                        {isHtmlPreview && allowWebScripts ? t.tools.htmlInteractiveNote : t.tools.htmlSandboxNote}
+                      </Text>
+                      {isHtmlPreview && (
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: allowWebScripts }}
+                          onPress={() => setAllowWebScripts(value => !value)}
+                          style={[styles.webSecurityToggle, { borderColor: colors.border, backgroundColor: colors.surface }]}
+                        >
+                          <Text style={[styles.webSecurityToggleText, { color: colors.ink }]}>
+                            {allowWebScripts ? t.tools.htmlDisableScripts : t.tools.htmlEnableScripts}
+                          </Text>
+                        </Pressable>
+                      )}
+                    </View>
+                    <WebView
+                      key={`${file}:${revision}:${allowWebScripts ? 'interactive' : 'static'}`}
+                      accessibilityLabel={filename}
+                      source={{ html: webDocument ?? '', baseUrl: 'about:blank' }}
+                      originWhitelist={['*']}
+                      style={[styles.flex, styles.webView]}
+                      javaScriptEnabled={isHtmlPreview && allowWebScripts}
+                      javaScriptCanOpenWindowsAutomatically={false}
+                      setSupportMultipleWindows={false}
+                      onOpenWindow={() => undefined}
+                      domStorageEnabled={false}
+                      databaseEnabled={false}
+                      cacheEnabled={false}
+                      incognito
+                      sharedCookiesEnabled={false}
+                      thirdPartyCookiesEnabled={false}
+                      allowFileAccess={false}
+                      allowFileAccessFromFileURLs={false}
+                      allowUniversalAccessFromFileURLs={false}
+                      mixedContentMode="never"
+                      mediaPlaybackRequiresUserAction
+                      allowsInlineMediaPlayback={false}
+                      allowsLinkPreview={false}
+                      textInteractionEnabled={false}
+                      overScrollMode="never"
+                      bounces={false}
+                      onShouldStartLoadWithRequest={request => isAllowedSafePreviewNavigation(request.url)}
+                      onError={() => setError({ message: t.tools.htmlPreviewFailed, retryable: true })}
+                      onRenderProcessGone={() => setError({ message: t.tools.htmlPreviewFailed, retryable: true })}
+                    />
+                  </>
+                ) : (
+                  <ScrollView style={styles.flex} contentContainerStyle={{ paddingBottom: Math.max(spacing.md, insets.bottom) }}>
+                    <ScrollView horizontal>
+                      <SelectableText selectionText={text} style={[styles.code, { color: colors.ink }]}>{text}</SelectableText>
+                    </ScrollView>
+                  </ScrollView>
+                )}
+              </View>
+            )}
+
+            {!loading && error === undefined && text !== undefined && !isWebPreview && (
               <View style={[styles.textContainer, { paddingTop: headerHeight + spacing.xs }]}>
                 <View style={styles.textActions}>
                   <Pressable
@@ -1033,6 +1145,58 @@ const styles = StyleSheet.create({
     ...type.caption,
     paddingHorizontal: spacing.md,
     paddingBottom: spacing.xs,
+  },
+  webToolbar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.md,
+  },
+  webSegment: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    padding: 2,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.pill,
+  },
+  webSegmentItem: {
+    minHeight: 44,
+    paddingHorizontal: spacing.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.pill,
+  },
+  webSegmentText: {
+    ...type.small,
+    fontWeight: '600',
+  },
+  webSecurityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.sm,
+  },
+  webSecurityNote: {
+    ...type.caption,
+    flex: 1,
+  },
+  webSecurityToggle: {
+    minHeight: 44,
+    paddingHorizontal: spacing.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.pill,
+  },
+  webSecurityToggleText: {
+    ...type.caption,
+    fontWeight: '600',
+  },
+  webView: {
+    backgroundColor: '#ffffff',
   },
   markdown: { padding: spacing.md },
   code: { fontFamily: monoFontFamily, fontSize: 14, lineHeight: 21, padding: spacing.md },

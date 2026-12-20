@@ -17,11 +17,11 @@ Read this in: **English** · [Русский](README.ru.md)
 </p>
 
 > **Status: developer preview — production-signed APK and npm package are live.**
-> [v0.6.27-pult.1](https://github.com/Vitaly3DS/dsh-pult/releases/tag/v0.6.27-pult.1) ships the
+> [v0.6.28-pult.1](https://github.com/Vitaly3DS/dsh-pult/releases/tag/v0.6.28-pult.1) ships the
 > `dsh-pult-host` plugin tarball and a **production-signed** Android APK
-> (`pult-android-v0.6.27-pult.1-release.apk`) for `arm64-v8a` + `armeabi-v7a` (package
+> (`pult-android-v0.6.28-pult.1-release.apk`) for `arm64-v8a` + `armeabi-v7a` (package
 > `ru.dshpult.app`, launcher label «Пульт», RSA-4096 cert `CN=Vitaly3DS`), with SHA-256 checksums.
-> The plugin is published on npm as `dsh-pult-host@0.6.27` with SLSA provenance from GitHub Actions
+> The plugin is published on npm as `dsh-pult-host@0.6.28` with SLSA provenance from GitHub Actions
 > Trusted Publishing. [Design preview on GitHub Pages](https://vitaly3ds.github.io/dsh-pult/).
 > The app already uses the ПУЛЬТ theme, Golos Text, approval card, route bar and branded sign-in;
 > the remaining screen-by-screen React Native redesign from the mockup is still in progress.
@@ -50,21 +50,21 @@ this fork. Codex/ACP backends and Bot mode are not part of the ПУЛЬТ MVP an
 
 ## Try the developer preview
 
-- **Android:** download `pult-android-v0.6.27-pult.1-release.apk` from
-  [Releases](https://github.com/Vitaly3DS/dsh-pult/releases/tag/v0.6.27-pult.1). Verify its SHA-256
+- **Android:** download `pult-android-v0.6.28-pult.1-release.apk` from
+  [Releases](https://github.com/Vitaly3DS/dsh-pult/releases/tag/v0.6.28-pult.1). Verify its SHA-256
   against `SHA256SUMS.txt`, install on an ARM64/ARMv7 device and allow installation from the
   browser/file manager. It is signed with the project production release key (RSA-4096); keep a backup of your data and treat it as a developer preview.
 - **Host plugin (DSH):** install from npm into the DSH profile you use, then restart Harness:
   ```sh
   dsh plugin --profile web add -w dsh-pult-host
   ```
-  Or install `dsh-pult-host-0.6.27.tgz` from the same release:
+  Or install `dsh-pult-host-0.6.28.tgz` from the same release:
   `dsh plugin --profile web add -w /absolute/path/to/dsh-pult-host-0.6.13.tgz`.
   Use `--profile desktop` for the Desktop profile. The plugin defaults to your self-hosted
   `http://127.0.0.1:8080`; set your LAN/VPS address in its settings.
 - **Server:** follow [docs/HOSTING.md](docs/HOSTING.md) and
   [`deploy/selfhosted`](deploy/selfhosted). A prebuilt image is published at
-  `ghcr.io/vitaly3ds/dsh-pult/server:v0.6.27-pult.1` (also `latest`).
+  `ghcr.io/vitaly3ds/dsh-pult/server:v0.6.28-pult.1` (also `latest`).
 - **Design mockup:** open <https://vitaly3ds.github.io/dsh-pult/> (RU/EN switch in the top bar).
 
 ## Connect by QR (quick path)

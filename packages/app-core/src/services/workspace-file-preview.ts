@@ -5,7 +5,7 @@ import { MAX_PDF_PREVIEW_BYTES, type SessionTools, type WorkspaceFileStat } from
 import { decodeUtf8Bytes } from './utf8'
 
 export type WorkspaceReader = Pick<SessionTools, 'downloads' | 'downloadLimit' | 'statFile' | 'readBytes' | 'officeGeneration' | 'renderOfficePdf'>
-export type PreviewKind = 'text' | 'image' | 'pdf' | 'office' | 'unsupported'
+export type PreviewKind = 'text' | 'image' | 'pdf' | 'office' | 'html' | 'svg' | 'unsupported'
 
 /** Local image decoding budget. File transfers use the current connection limit. */
 export const MAX_DOWNLOAD_BYTES = 100 * 1024 * 1024
@@ -39,13 +39,13 @@ export interface WorkspaceDownloadProgress {
 /** Types the Host converts through officeKit / officeToPdf; nothing else is sent for conversion. */
 const OFFICE_EXTENSIONS = new Set(['doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx'])
 
-/** SVG and HTML are previewed as inert text; no renderer ever executes them. */
+/** Plain-text/source extensions. HTML and SVG use the isolated WebView preview instead. */
 const TEXT_EXTENSIONS = new Set([
   'bat', 'c', 'cc', 'cfg', 'cmd', 'conf', 'cpp', 'cs', 'css', 'csv', 'cts', 'cxx',
-  'fish', 'gql', 'go', 'graphql', 'h', 'hpp', 'htm', 'html', 'ini', 'java',
+  'fish', 'gql', 'go', 'graphql', 'h', 'hpp', 'ini', 'java',
   'js', 'json', 'json5', 'jsonc', 'jsx', 'kt', 'kts', 'less', 'log', 'lua', 'm',
   'markdown', 'md', 'mdx', 'mjs', 'mts', 'php', 'pl', 'properties', 'ps1', 'py',
-  'rb', 'rs', 'scss', 'sh', 'sql', 'svelte', 'svg', 'swift', 'tex', 'toml', 'ts',
+  'rb', 'rs', 'scss', 'sh', 'sql', 'svelte', 'swift', 'tex', 'toml', 'ts',
   'tsv', 'tsx', 'txt', 'vue', 'xml', 'yaml', 'yml', 'zsh',
 ])
 
@@ -386,6 +386,8 @@ function extensionKind(extension: string | undefined): PreviewKind | undefined {
   if (IMAGE_EXTENSION_TYPES[extension] !== undefined) return 'image'
   if (extension === 'pdf') return 'pdf'
   if (OFFICE_EXTENSIONS.has(extension)) return 'office'
+  if (extension === 'html' || extension === 'htm') return 'html'
+  if (extension === 'svg') return 'svg'
   if (TEXT_EXTENSIONS.has(extension)) return 'text'
   return undefined
 }

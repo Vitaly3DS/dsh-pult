@@ -17,11 +17,11 @@ English: [README.md](README.md)
 </p>
 
 > **Статус: developer preview — production-подписанный APK и npm-пакет уже доступны.**
-> [v0.6.27-pult.1](https://github.com/Vitaly3DS/dsh-pult/releases/tag/v0.6.27-pult.1) содержит
+> [v0.6.28-pult.1](https://github.com/Vitaly3DS/dsh-pult/releases/tag/v0.6.28-pult.1) содержит
 > тарбол плагина `dsh-pult-host` и **production-подписанный** Android APK
-> (`pult-android-v0.6.27-pult.1-release.apk`) для `arm64-v8a` + `armeabi-v7a` (пакет
+> (`pult-android-v0.6.28-pult.1-release.apk`) для `arm64-v8a` + `armeabi-v7a` (пакет
 > `ru.dshpult.app`, имя «Пульт», сертификат RSA-4096 `CN=Vitaly3DS`) с контрольными суммами SHA-256.
-> Плагин опубликован в npm как `dsh-pult-host@0.6.27` с SLSA provenance через GitHub Actions
+> Плагин опубликован в npm как `dsh-pult-host@0.6.28` с SLSA provenance через GitHub Actions
 > Trusted Publishing. [Дизайн-превью на GitHub Pages](https://vitaly3ds.github.io/dsh-pult/).
 > В приложении уже есть тема ПУЛЬТ, шрифт Golos Text, карточка подтверждения, шина маршрутов и
 > брендированный вход; перенос остальных экранов макета в React Native продолжается.
@@ -41,20 +41,20 @@ English: [README.md](README.md)
 
 ## Попробовать developer preview
 
-- **Android:** скачайте `pult-android-v0.6.27-pult.1-release.apk` из
-  [Releases](https://github.com/Vitaly3DS/dsh-pult/releases/tag/v0.6.27-pult.1), сверьте SHA-256
+- **Android:** скачайте `pult-android-v0.6.28-pult.1-release.apk` из
+  [Releases](https://github.com/Vitaly3DS/dsh-pult/releases/tag/v0.6.28-pult.1), сверьте SHA-256
   с `SHA256SUMS.txt`, установите на ARM64/ARMv7-устройство, разрешив установку из браузера или
   файлового менеджера. Сборка подписана production-ключом проекта (RSA-4096); это developer preview — делайте резервные копии данных.
 - **Плагин для DSH:** установите из npm в нужный профиль DSH и перезапустите Harness:
   ```sh
   dsh plugin --profile web add -w dsh-pult-host
   ```
-  Или установите `dsh-pult-host-0.6.27.tgz` из этого же релиза:
+  Или установите `dsh-pult-host-0.6.28.tgz` из этого же релиза:
   `dsh plugin --profile web add -w /абсолютный/путь/к/dsh-pult-host-0.6.13.tgz`.
   Для Desktop используйте `--profile desktop`. Плагин по умолчанию ходит на ваш self-hosted
   `http://127.0.0.1:8080`; адрес LAN/VPS задаётся в его настройках.
 - **Сервер:** см. [docs/HOSTING.md](docs/HOSTING.md) и [`deploy/selfhosted`](deploy/selfhosted).
-  Готовый образ опубликован: `ghcr.io/vitaly3ds/dsh-pult/server:v0.6.27-pult.1` (и `latest`).
+  Готовый образ опубликован: `ghcr.io/vitaly3ds/dsh-pult/server:v0.6.28-pult.1` (и `latest`).
 - **Макет дизайна:** откройте <https://vitaly3ds.github.io/dsh-pult/> (переключатель RU/EN сверху).
 
 ## Подключение по QR (быстрый сценарий)
