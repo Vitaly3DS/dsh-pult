@@ -84,7 +84,7 @@ jobs:
             tar -tzf "$TGZ" | grep -qx "$f" || { echo "::error::Missing $f in plugin tarball"; exit 1; }
           done
           rm -f release-assets/packed-manifest.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-plugin
           path: release-assets/*.tgz
@@ -174,7 +174,7 @@ jobs:
             "artifacts/android/pult-android-${GITHUB_REF_NAME}-${suffix}.apk"
           sha256sum "artifacts/android/pult-android-${GITHUB_REF_NAME}-${suffix}.apk" \
             > "artifacts/android/pult-android-${GITHUB_REF_NAME}-${suffix}.apk.sha256"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-android
           path: |
