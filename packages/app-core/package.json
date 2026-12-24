@@ -50,7 +50,7 @@
     "react-native-svg": "15.15.4",
     "react-native-webrtc": "^124.0.8",
     "react-native-webview": "13.16.1",
-    "expo-local-authentication": "~57.0.3",
+    "expo-local-authentication": "~58.0.3",
     "expo-screen-capture": "~57.0.4"
   },
   "peerDependenciesMeta": {
@@ -65,7 +65,7 @@
     "expo-intent-launcher": "~57.0.1",
     "typescript": "~6.0.3",
     "vitest": "^2.1.8",
-    "expo-local-authentication": "~57.0.3",
+    "expo-local-authentication": "~58.0.3",
     "@noble/hashes": "2.3.0",
     "expo-screen-capture": "~57.0.4"
   },
