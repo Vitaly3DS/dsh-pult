@@ -60,7 +60,7 @@
   },
   "devDependencies": {
     "@types/markdown-it": "^14.1.2",
-    "@types/node": "^22.10.7",
+    "@types/node": "^26.6.12",
     "@types/react": "~19.2.2",
     "expo-intent-launcher": "~57.0.1",
     "typescript": "~6.0.3",
